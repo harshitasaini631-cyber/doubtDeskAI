@@ -1,0 +1,177 @@
+### Install the "REST Client" VS Code extension, then click "Send Request" above each request.
+### Run `npm run seed` first (creates admin + teacher). Run requests top to bottom.
+
+@base = http://localhost:5000/api
+
+### 0. Health
+GET {{base}}/health
+
+### 1. Register student
+# @name register
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{ "name": "Ravi Student", "email": "ravi@test.com", "password": "Student@123" }
+
+### 2. Login student
+# @name studentLogin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "ravi@test.com", "password": "Student@123" }
+
+###
+@studentToken = {{studentLogin.response.body.data.accessToken}}
+@studentRefresh = {{studentLogin.response.body.data.refreshToken}}
+
+### 3. Who am I
+GET {{base}}/auth/me
+Authorization: Bearer {{studentToken}}
+
+### 4. Refresh tokens (old refresh token becomes invalid)
+POST {{base}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{studentRefresh}}" }
+
+### 5. Student posts a doubt (AI answer is generated + saved)
+# @name doubt1
+POST {{base}}/doubts
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "subject": "Maths", "title": "Quadratic formula", "description": "How do I derive the quadratic formula by completing the square?", "topic": "quadratic equations" }
+
+###
+@doubtId = {{doubt1.response.body.data.doubt._id}}
+@answerId = {{doubt1.response.body.data.doubt.answer._id}}
+
+### 6. Post a second doubt on the same topic (for the admin report)
+POST {{base}}/doubts
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "subject": "Maths", "title": "Roots of x^2-5x+6", "description": "Find the roots by factorization.", "topic": "quadratic equations" }
+
+### 7. My doubt history (filter + pagination)
+GET {{base}}/doubts/my?subject=Maths&page=1&limit=5
+Authorization: Bearer {{studentToken}}
+
+### 8. Single doubt
+GET {{base}}/doubts/{{doubtId}}
+Authorization: Bearer {{studentToken}}
+
+### 9. Bookmark the answer
+POST {{base}}/bookmarks/{{answerId}}
+Authorization: Bearer {{studentToken}}
+
+### 10. List bookmarks
+GET {{base}}/bookmarks
+Authorization: Bearer {{studentToken}}
+
+### 11. Remove bookmark
+DELETE {{base}}/bookmarks/{{answerId}}
+Authorization: Bearer {{studentToken}}
+
+### ---------------- TEACHER ----------------
+
+### 12. Login teacher
+# @name teacherLogin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "teacher@doubtdesk.com", "password": "Teacher@123" }
+
+###
+@teacherToken = {{teacherLogin.response.body.data.accessToken}}
+
+### 13. Review queue (AI answers not yet checked)
+GET {{base}}/answers?status=ai_generated
+Authorization: Bearer {{teacherToken}}
+
+### 14. Mark answer VERIFIED -> "teacherVerified": true
+PATCH {{base}}/answers/{{answerId}}/verify
+Authorization: Bearer {{teacherToken}}
+
+### 15. Write a CORRECTION instead (status = corrected)
+PATCH {{base}}/answers/{{answerId}}/correct
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "correction": "Complete the square: x^2 + (b/a)x = -c/a -> (x + b/2a)^2 = (b^2-4ac)/4a^2 -> x = (-b ± sqrt(b^2-4ac))/2a" }
+
+### 16. Student sees the badge on the doubt
+GET {{base}}/doubts/{{doubtId}}
+Authorization: Bearer {{studentToken}}
+
+### ---------------- ADMIN ----------------
+
+### 17. Login admin
+# @name adminLogin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@doubtdesk.com", "password": "Admin@123" }
+
+###
+@adminToken = {{adminLogin.response.body.data.accessToken}}
+
+### 18. Most asked topics (aggregation report)
+GET {{base}}/admin/reports/top-topics?limit=10
+Authorization: Bearer {{adminToken}}
+
+### 19. All users
+GET {{base}}/admin/users
+Authorization: Bearer {{adminToken}}
+
+### 20. Promote a user to teacher (paste a user _id from request 19)
+PATCH {{base}}/admin/users/PASTE_USER_ID_HERE/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "role": "teacher" }
+
+### ---------------- NEGATIVE TESTS ----------------
+
+### N1. No token -> 401
+GET {{base}}/doubts/my
+
+### N2. Student on teacher route -> 403
+GET {{base}}/answers
+Authorization: Bearer {{studentToken}}
+
+### N3. Student on admin route -> 403
+GET {{base}}/admin/reports/top-topics
+Authorization: Bearer {{studentToken}}
+
+### N4. Teacher posting a doubt -> 403
+POST {{base}}/doubts
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "subject": "Maths", "title": "x", "description": "y" }
+
+### N5. Validation error -> 400
+POST {{base}}/doubts
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "title": "missing fields" }
+
+### N6. Wrong password -> 401
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "ravi@test.com", "password": "wrong" }
+
+### N7. Rate limit: post a doubt 6 times within a minute -> 6th returns 429
+POST {{base}}/doubts
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "subject": "Physics", "title": "Rate limit test", "description": "Send this 6 times quickly." }
+
+### N8. AI failure test: set AI_PROVIDER=gemini with a wrong AI_API_KEY, restart, then post a doubt -> 502 + doubt saved with aiStatus=failed
+### Retry later (after fixing the key):
+POST {{base}}/doubts/{{doubtId}}/retry
+Authorization: Bearer {{studentToken}}
