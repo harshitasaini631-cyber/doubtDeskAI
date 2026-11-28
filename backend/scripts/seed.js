@@ -1,12 +1,20 @@
 // Creates one admin and one teacher. Run: npm run seed
-// Override passwords with SEED_ADMIN_PASSWORD / SEED_TEACHER_PASSWORD (do this for production!)
+// Passwords are read from .env (SEED_ADMIN_PASSWORD / SEED_TEACHER_PASSWORD) - never hardcode them.
 require('dotenv').config();
 const mongoose = require('mongoose');
 const User = require('../src/models/User');
 
+const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+const teacherPassword = process.env.SEED_TEACHER_PASSWORD;
+
+if (!adminPassword || !teacherPassword) {
+  console.error('Set SEED_ADMIN_PASSWORD and SEED_TEACHER_PASSWORD in backend/.env first (min 6 characters).');
+  process.exit(1);
+}
+
 const users = [
-  { name: 'Admin', email: 'admin@doubtdesk.com', password: process.env.SEED_ADMIN_PASSWORD || 'Admin@123', role: 'admin' },
-  { name: 'Teacher One', email: 'teacher@doubtdesk.com', password: process.env.SEED_TEACHER_PASSWORD || 'Teacher@123', role: 'teacher' },
+  { name: 'Admin', email: 'admin@doubtdesk.com', password: adminPassword, role: 'admin' },
+  { name: 'Teacher One', email: 'teacher@doubtdesk.com', password: teacherPassword, role: 'teacher' },
 ];
 
 (async () => {

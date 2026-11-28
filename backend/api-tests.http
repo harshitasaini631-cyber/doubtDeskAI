@@ -3,6 +3,9 @@
 
 @base = http://localhost:5000/api
 
+### Passwords are read from backend/.env (SEED_ADMIN_PASSWORD, SEED_TEACHER_PASSWORD, TEST_STUDENT_PASSWORD)
+### via the REST Client {{$dotenv ...}} feature, so no secrets are stored in this file.
+
 ### 0. Health
 GET {{base}}/health
 
@@ -11,14 +14,14 @@ GET {{base}}/health
 POST {{base}}/auth/register
 Content-Type: application/json
 
-{ "name": "Ravi Student", "email": "ravi@test.com", "password": "Student@123" }
+{ "name": "Ravi Student", "email": "ravi@test.com", "password": "{{$dotenv TEST_STUDENT_PASSWORD}}" }
 
 ### 2. Login student
 # @name studentLogin
 POST {{base}}/auth/login
 Content-Type: application/json
 
-{ "email": "ravi@test.com", "password": "Student@123" }
+{ "email": "ravi@test.com", "password": "{{$dotenv TEST_STUDENT_PASSWORD}}" }
 
 ###
 @studentToken = {{studentLogin.response.body.data.accessToken}}
@@ -80,7 +83,7 @@ Authorization: Bearer {{studentToken}}
 POST {{base}}/auth/login
 Content-Type: application/json
 
-{ "email": "teacher@doubtdesk.com", "password": "Teacher@123" }
+{ "email": "teacher@doubtdesk.com", "password": "{{$dotenv SEED_TEACHER_PASSWORD}}" }
 
 ###
 @teacherToken = {{teacherLogin.response.body.data.accessToken}}
@@ -111,7 +114,7 @@ Authorization: Bearer {{studentToken}}
 POST {{base}}/auth/login
 Content-Type: application/json
 
-{ "email": "admin@doubtdesk.com", "password": "Admin@123" }
+{ "email": "admin@doubtdesk.com", "password": "{{$dotenv SEED_ADMIN_PASSWORD}}" }
 
 ###
 @adminToken = {{adminLogin.response.body.data.accessToken}}
