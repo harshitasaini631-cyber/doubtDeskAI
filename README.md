@@ -78,7 +78,9 @@ Create the env file the same way (`copy .env.example .env`), then:
 npm run dev      # http://localhost:5173
 ```
 
-Open **http://localhost:5173** and click **Register** to create a student account.
+Open **https://doubtdeskai.onrender.com
+
+** and click **Register** to create a student account.
 
 ### Environment variables
 
